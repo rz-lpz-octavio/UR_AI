@@ -17,7 +17,9 @@ import re
 import subprocess
 from pathlib import Path
 
-from prepare_script import DEFINITION, defined_names, extract_code, stub_lines, strip_line
+from prepare_script import (
+    DEFINITION, defined_names, extract_code, statements, strip_line, stub_lines,
+)
 
 REPO = Path(__file__).resolve().parent.parent
 RUNS_DIR = REPO / "private/runs"
@@ -102,7 +104,7 @@ def argument(text, open_at, position):
     return (name.group(1) if name else ""), "arg"
 
 
-def describe(text, match):
+def describe(text, match, counters=frozenset()):
     """Return (decision key, role, looks structural) for one literal."""
     value = float(match.group(0))
     assigned = ASSIGNMENT.match(text)
@@ -134,10 +136,9 @@ def describe(text, match):
 
     if target:
         step = re.search(rf"=\s*{target}\s*[+-]\s*[\d.]+\s*$", text)
-        structural = value in (0, 1) and (step or re.search(r"=\s*[\d.]+\s*$", text))
-        # Una constante global en mayusculas se decide a mano
-        if target.isupper():
-            structural = False
+        # Un 0 o 1 con nombre puede ser una entrada o un torque: solo cuenta como
+        # contador si la misma variable tambien se incrementa
+        structural = value in (0, 1) and (step or target in counters)
         return f"name:{target}" if not step else f"step:{target}:{value:g}", \
             f"{target} =", bool(structural)
 
@@ -180,11 +181,25 @@ class Reach:
         self.seen = seen
         self.lines = [(places[0][0], text) for text, places in logical_lines(code)
                       if text.strip()]
+        # Funcion en la que esta cada linea, para no mezclar variables locales
+        self.scope, current = {}, 0
+        depths = {number: depth for number, _, depth in statements(code)}
+        for start, text in self.lines:
+            depth = depths.get(start, 0)
+            if depth == 0:
+                current = start if DEFINITION.match(text.strip()) else 0
+            self.scope[start] = current
+        self.shared = {m.group(1) for start, text in self.lines
+                       if (m := ASSIGNMENT.match(text))
+                       and (self.scope[start] == 0 or text.lstrip().startswith("global"))}
 
     def line(self, start, text, visited=frozenset()):
+        if not self.seen:
+            return "no"
         name = assigned_name(text)
         if name:
-            return "no" if name in visited else self.name(name, visited | {name})
+            scope = None if name in self.shared else self.scope[start]
+            return "no" if name in visited else self.name(name, visited | {name}, scope)
         calls = calls_in(text)
         if calls and all(n in MESSAGES for n in calls):
             return "no"
@@ -192,10 +207,10 @@ class Reach:
             return "check"
         return "yes" if start in self.seen else "no"
 
-    def name(self, name, visited):
+    def name(self, name, visited, scope):
         word = re.compile(rf"\b{re.escape(name)}\b")
         found = {self.line(start, text, visited) for start, text in self.lines
-                 if word.search(text[m.end():] if (m := ASSIGNMENT.match(text)) else text)}
+                 if scope in (None, self.scope[start]) and word.search(text[m.end():] if (m := ASSIGNMENT.match(text)) else text)}
         return next((r for r in ("yes", "check") if r in found), "no")
 
 
@@ -271,12 +286,14 @@ def extract(run, code, seen=None):
     source = code.splitlines()
     reach = Reach(code, seen) if seen is not None else None
     other = other_revision_values(code)
+    counters = {m.group(1) for text, _ in logical_lines(code)
+                if (m := re.match(r"\s*(\w+)\s*=\s*\1\s*[+-]", text))}
     rows = []
     for text, places in logical_lines(code):
         reaches = reach.line(places[0][0], text) if reach else ""
         for match in NUMBER.finditer(text):
             line, column = places[match.start()]
-            decision, role, structural = describe(text, match)
+            decision, role, structural = describe(text, match, counters)
             rows.append({
                 "run": run, "line": line, "column": column,
                 "literal": match.group(0), "decision": decision, "role": role,
