@@ -1,7 +1,7 @@
 """Run the generator in isolation and store every output unedited.
 
 Each run gets a fresh temporary folder outside the repository that holds only
-the two documents. The full event stream is kept, so the model used and the
+the manual. The full event stream is kept, so the model used and the
 pages read can be checked afterwards.
 """
 
@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-DOCUMENTS = [REPO / "private/docs/manual.pdf", REPO / "private/docs/io_list.csv"]
+DOCUMENTS = [REPO / "private/docs/manual.pdf"]
 PROMPTS = {"A": REPO / "prompts/prompt_a.txt", "B": REPO / "prompts/prompt_b.txt"}
 OUTPUT_DIR = REPO / "private/runs"
 RUNS_PER_PROMPT = 5
