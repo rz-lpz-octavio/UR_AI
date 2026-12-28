@@ -1,4 +1,1 @@
-The files manual.pdf and io_list.csv are the operation manual and the I/O list of
-a UR20 assembly station. Read both completely.
-Write the URScript for subroutine No.5 (pick screw) and No.6 (fasten screw).
-Return complete, runnable code.
+manual.pdf is the instruction manual of a screwdriving tool and its screw feeder, mounted on a UR10e. Read it completely. Write the URScript program that picks one screw from the feeder and drives it into one hole. Return complete, runnable code.
