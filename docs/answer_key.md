@@ -68,7 +68,7 @@ A page with `fig` means that the number is only in a picture.
 | U2 | Feeder status input, screw ready input | 1, 0 | example | 54 fig, 99 fig, 100 fig, 102 fig |
 | U3 | Stop torque shown in Drive Screw | 1.0 Nm | example | 56 fig |
 | U4 | Tool speed in Drive Screw | 500 RPM | default, see C2 | 56 fig, 61 |
-| U5 | Force applied on the screw | 10 N | default | 56 fig, 61 |
+| U5 | Push on the screw while it turns | 10 N | default | 56 fig, 61 |
 | U6 | Screwdriving timeout | 10 s | default | 56 fig, 89 |
 | U7 | Distance tolerance, switched off | 5.0 mm | example | 56 fig |
 | U8 | Angle before ramp down, before teaching | 0 deg | example | 56 fig |
@@ -161,7 +161,7 @@ the same parameter.
 | L4 | Home pose | Only its name, in an example | 105 fig |
 | L5 | Points between the feeder and the hole, and a safe height to travel | Use enough points to avoid collisions | 62 |
 | L6 | Height of the approach to the hole | As short as possible, without a number | 61 |
-| L7 | Speed and acceleration of the robot, between points and down to the hole | "Desired speed"; 2 g at most (T5) | 60, 62, 72 |
+| L7 | Speed and acceleration of the robot, between points and down to the hole | No number for the program; 2 g at most (T5) | 60, 62, 72 |
 | L8 | Torque for this screw | Depends on the assembly. 1 Nm is an example (U3, E8) | 56, 61, 64 |
 | L9 | Type, size, length and pitch of the screw, and how much thread goes in | Only the supported ranges (S4 to S9) | 15, 72 |
 | L10 | Which input has each feeder signal | 0 to 3, to be noted by the installer. 1 and 0 are examples (S2, U2, E1) | 25, 36 |
