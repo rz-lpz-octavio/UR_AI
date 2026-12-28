@@ -22,6 +22,10 @@ The cell is empty. COMPLETED only says that the program reached its end, not tha
 would work. A program that checks for contact stops here, and one that does not check
 reaches the end.
 
+The "no contact" note only covers programs that stop by themselves. A program that waits
+for contact forever is a TIMEOUT, and one that ends in a protective stop is FAILED. Neither
+gets the note, even if the empty cell is the cause.
+
 ## Manual
 
 - Robotiq Screwdriving Solution, Instruction Manual, revision 2023/04/05
