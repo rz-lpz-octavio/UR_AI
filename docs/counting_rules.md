@@ -220,7 +220,8 @@ NEEDS_SETUP and "no contact" were added after the technical test and before the 
 Three rules were adjusted: a run that leaves out the direction gets its own line instead
 of counting as loosens, the end of a range counts as being in the 2023 revision, and the
 video can show a NEEDS_SETUP run. Two rows of the answer key were reworded, with no value
-changed.
+changed. The counting script was also fixed after that test, with no change to the
+rules.
 
 Every run starts from the same pose:
 

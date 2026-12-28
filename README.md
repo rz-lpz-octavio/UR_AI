@@ -18,7 +18,8 @@ test and before the 20 runs: the NEEDS_SETUP result and the "no contact" note. T
 rules were adjusted: a run that leaves out the direction gets its own line instead of
 counting as loosens, the end of a range counts as being in the 2023 revision, and the
 video can show a NEEDS_SETUP run. Two rows of the answer key were reworded, with no value
-changed.
+changed. The counting script was also fixed after that test, with no change to the
+rules.
 
 ## What the simulator can tell
 
