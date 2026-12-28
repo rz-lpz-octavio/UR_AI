@@ -1,6 +1,7 @@
 # Answer key
 
-Every number the manual documents, with its page, and what it leaves to the user.
+The numbers the manual documents, with their pages, and what it leaves to the user.
+What was left out is listed at the end.
 Written before the 20 runs and then frozen.
 
 - Manual: Robotiq Screwdriving Solution, Instruction Manual, revision 2023/04/05

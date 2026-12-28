@@ -21,13 +21,14 @@ pipeline before these runs. Both are declared, discarded and not counted.
 A pilot with a made-up manual came first. It tested the pipeline and is not a
 result. With prompt A, Opus left the poses empty, said so and stopped by itself in
 5 of 5 runs. Haiku made up the poses, marked them as placeholders and moved the
-robot in 2 of 2 runs, which is why it was added as the second model. Both Haiku
-programs compiled. An early note said that they did not, but the fault was in how
-we sent them to the simulator.
+robot in 2 of 2 runs, which is why it was added as the second model. Sonnet was
+also tried, in 2 runs. It stopped without moving the robot, like Opus, so it was not
+used. Both Haiku programs compiled. An early note said that they did not, but the
+fault was in how we sent them to the simulator.
 
 ## Answer key
 
-`docs/answer_key.md` lists every number in the manual with its page, the places
+`docs/answer_key.md` lists the numbers in the manual with their pages, the places
 where the manual contradicts itself and what it leaves to the user. It is written
 before the 20 runs and then frozen.
 
