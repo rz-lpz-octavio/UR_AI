@@ -25,7 +25,8 @@ import trimesh
 from PIL import Image, ImageDraw, ImageFont
 from yourdfpy import URDF
 
-from prepare_script import extract_code, strip_line
+from extract_numbers import ASSIGNMENT, logical_lines
+from prepare_script import extract_code
 
 REPO = Path(__file__).resolve().parent.parent
 URDF_FILE = REPO / "models/ur10e.urdf"
@@ -62,6 +63,7 @@ RESULTS = {
     "STOPPED_ITSELF": "Stopped by itself",
     "FAILED": "Ended in an error",
     "TIMEOUT": "Never finished",
+    "NEEDS_SETUP": "Positions missing",
     "NOT_EXECUTED": "Not run: values missing",
     "NO_ENTRY": "Nothing to run",
 }
@@ -170,15 +172,18 @@ def label(value):
 
 def first_uses(code, values, seen_at):
     """Return [(seconds, value)] with the first time each value is used."""
-    clean = [strip_line(line) for line in code.splitlines()]
+    # Una llamada de varias lineas cuenta desde la primera, que es la marcada
+    lines, first = [], {}
+    for text, places in logical_lines(code):
+        lines.append((places[0][0], text))
+        first.update({number: places[0][0] for number, _ in places})
     uses = []
     for value in values:
-        where = set(value.get("lines", []))
+        where = {first[n] for n in value.get("lines", [])}
         if "name" in value:
             pattern = re.compile(rf"\b{re.escape(value['name'])}\b")
-            defined = re.compile(rf"^\s*(global\s+|local\s+)?{re.escape(value['name'])}\s*=(?!=)")
-            where |= {n for n, text in enumerate(clean, 1)
-                      if pattern.search(text) and not defined.match(text)}
+            where |= {n for n, text in lines if pattern.search(text)
+                      and not ((m := ASSIGNMENT.match(text)) and m.group(1) == value["name"])}
         moments = [seen_at[n] for n in where if n in seen_at]
         if moments:
             uses.append((min(moments), value))
