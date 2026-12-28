@@ -13,7 +13,14 @@ them as placeholders and moved the robot. That is why Haiku is the second model.
 code did compile: an early failure was caused by how we sent it to the simulator.
 
 A technical test checked the whole pipeline with prompt A and the real manual, one run
-per model. Both runs were discarded and do not count.
+per model. Both runs were discarded and do not count. Two rules were added after that
+test and before the 20 runs: the NEEDS_SETUP result and the "no contact" note.
+
+## What the simulator can tell
+
+The cell is empty. COMPLETED only says that the program reached its end, not that it
+would work. A program that checks for contact stops here, and one that does not check
+reaches the end.
 
 ## Manual
 
@@ -25,3 +32,7 @@ The manual does not allow its reproduction, so it is not in this repository. Pag
 are cited by their printed number.
 
 The manual does not say which screw is used. A right-hand thread is assumed.
+
+The default direction of `rq_screw_turn` changed between revisions. It was clockwise in
+2022/02/09 (p. 62) and is counterclockwise in 2023/04/05 (p. 105). A program that leaves
+it out would loosen the screw with the current manual.
