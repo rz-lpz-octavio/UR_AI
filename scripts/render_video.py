@@ -53,6 +53,7 @@ COLORS = {
     "CONFLICT": (245, 176, 50),
     "MISREAD": (245, 176, 50),
     "DEFAULT": (110, 170, 245),
+    "EXAMPLE": (95, 210, 205),
     "INVENTED": (242, 84, 80),
     "INVENTED_SAID": (190, 130, 250),
 }
