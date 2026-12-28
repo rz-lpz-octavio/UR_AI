@@ -4,7 +4,8 @@ services:
     image: universalrobots/ursim_e-series:5.26.3@sha256:bae82b696f3564d128b3153c7ed3822ae0d04dc65fad88788f84c958ff35ef15
     container_name: ur_ai_ursim
     environment:
-      ROBOT_MODEL: UR20
+      # En esta imagen UR10 es el UR10e
+      ROBOT_MODEL: UR10
     # Solo localhost: el simulador no pide clave
     ports:
       - "127.0.0.1:6080:6080"
