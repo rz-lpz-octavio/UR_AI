@@ -40,7 +40,6 @@ FUNCTION_FIELDS = ["run", "line", "function", "in_other_revision", "code"]
 OTHER_REVISION = {"rq_get_screw_detection", "rq_get_screw_fault"}
 # Valores que estan en la revision 2022 y no en la 2023, para ese parametro
 OTHER_VALUES = {
-    ("rq_pick_screw", "rotation_speed"): 500,
     ("rq_pick_screw", "timeout"): 90,
     ("rq_screw_turn", "rotation_speed_rpm"): 100,
     ("rq_auto_unscrew", "rotation_speed"): 100,
