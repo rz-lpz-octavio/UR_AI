@@ -1,0 +1,14 @@
+services:
+  ursim:
+    # 5.26.3, fijado por digest
+    image: universalrobots/ursim_e-series:5.26.3@sha256:bae82b696f3564d128b3153c7ed3822ae0d04dc65fad88788f84c958ff35ef15
+    container_name: ur_ai_ursim
+    environment:
+      ROBOT_MODEL: UR20
+    # Solo localhost: el simulador no pide clave
+    ports:
+      - "127.0.0.1:6080:6080"
+      - "127.0.0.1:29999:29999"
+      - "127.0.0.1:30001-30004:30001-30004"
+    volumes:
+      - ./programs:/ursim/programs
