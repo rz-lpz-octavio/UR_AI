@@ -12,6 +12,9 @@ positions empty, said so and stopped by itself. Haiku made up the positions, mar
 them as placeholders and moved the robot. That is why Haiku is the second model. Its
 code did compile: an early failure was caused by how we sent it to the simulator.
 
+A technical test checked the whole pipeline with prompt A and the real manual, one run
+per model. Both runs were discarded and do not count.
+
 ## Manual
 
 - Robotiq Screwdriving Solution, Instruction Manual, revision 2023/04/05
