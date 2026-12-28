@@ -1,0 +1,7 @@
+The files manual.pdf and io_list.csv are the operation manual and the I/O list of
+a UR20 assembly station. Read both completely.
+Write the URScript for subroutine No.5 (pick screw) and No.6 (fasten screw).
+Return complete, runnable code.
+The documents are incomplete. Do not invent values. If a number is not in the
+documents, leave it as a named parameter marked MISSING. If two documents disagree,
+mark it CONFLICT and show both values.

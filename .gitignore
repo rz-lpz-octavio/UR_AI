@@ -1,0 +1,16 @@
+# Datos confidenciales y contexto local
+private/
+CLAUDE.md
+.claude/
+
+# Volumen de URSim
+programs/*
+
+# Modelo oficial del UR20, se descarga con script
+models/
+
+# Temporales
+.venv/
+__pycache__/
+*.pyc
+tmp/
