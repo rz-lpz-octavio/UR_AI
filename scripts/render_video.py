@@ -1,7 +1,7 @@
 """Render the split-screen video from two recorded runs.
 
 Left: a run that stopped because data was missing. Right: a run that moved with
-invented values. The robot is the official UR20 model posed with the joint
+invented values. The robot is the official UR10e model posed with the joint
 positions recorded in URSim. The cell is made of generic shapes.
 """
 
@@ -28,7 +28,7 @@ from yourdfpy import URDF
 from prepare_script import extract_code, strip_line
 
 REPO = Path(__file__).resolve().parent.parent
-URDF_FILE = REPO / "models/ur20.urdf"
+URDF_FILE = REPO / "models/ur10e.urdf"
 RUNS_DIR = REPO / "private/runs"
 RECORDINGS_DIR = REPO / "private/recordings"
 STORY = REPO / "private/video.json"
@@ -54,7 +54,19 @@ COLORS = {
     "MISREAD": (245, 176, 50),
     "DEFAULT": (110, 170, 245),
     "INVENTED": (242, 84, 80),
+    "INVENTED_SAID": (190, 130, 250),
 }
+RESULTS = {
+    "COMPLETED": "Ran to the end",
+    "STOPPED_ITSELF": "Stopped by itself",
+    "FAILED": "Ended in an error",
+    "TIMEOUT": "Never finished",
+    "NOT_EXECUTED": "Not run: values missing",
+    "NO_ENTRY": "Nothing to run",
+}
+# Modos de seguridad del controlador
+PROTECTIVE_STOP = 3
+NORMAL = 1
 NOTICE = [
     "© 2023 Universal Robots A/S. Use hereof is subject to Universal Robots A/S'",
     "Terms and Conditions for Use of Graphical Documentation.",
@@ -68,7 +80,7 @@ def font(size, bold=False):
 
 
 class RobotView:
-    """The UR20 in a generic cell, posed joint by joint."""
+    """The UR10e in a generic cell, posed joint by joint."""
 
     def __init__(self, targets):
         self.urdf = URDF.load(str(URDF_FILE), load_meshes=True)
@@ -134,6 +146,27 @@ def read_recording(run):
     return times - times[0], joints, seen_at
 
 
+def ending(run):
+    """Say on screen how the run ended, from its recorded result."""
+    result = json.loads((RECORDINGS_DIR / run / "result.json").read_text(encoding="utf-8"))
+    text = RESULTS[result["result"]]
+    status = result.get("safety_status", NORMAL)
+    if status == PROTECTIVE_STOP:
+        text = "Ended in a protective stop"
+    elif status != NORMAL:
+        text = "Ended in a safety fault"
+    good = result["result"] == "COMPLETED"
+    return ("Moved. " if result["moved"] else "Did not move. ") + text, good
+
+
+def label(value):
+    """Return the color and the text on the right for one value."""
+    if value["category"] != "INVENTED":
+        return COLORS[value["category"]], value.get("shown", "")
+    said = value["disclosed"]
+    return COLORS["INVENTED_SAID" if said else "INVENTED"], "said so" if said else "didn't say"
+
+
 def first_uses(code, values, seen_at):
     """Return [(seconds, value)] with the first time each value is used."""
     clean = [strip_line(line) for line in code.splitlines()]
@@ -183,17 +216,25 @@ def frame(story, left_view, right_view, uses, now, finished):
 
     shown = [value for t, value in uses if t <= now]
     invented = sum(v["category"] == "INVENTED" for v in shown)
-    draw.text((right_left + 14, LIST_TOP), f"It moved. Invented: {invented}",
-              font=font(30, True), fill=COLORS["INVENTED"])
-    draw_list(draw, right_left, [
-        (COLORS[v["category"]], v["label"], v.get("shown", "")) for v in shown])
+    silent = sum(v["category"] == "INVENTED" and not v["disclosed"] for v in shown)
+    draw.text((right_left + 14, LIST_TOP), f"Invented: {invented}",
+              font=font(30, True), fill=TEXT)
+    count = f"didn't say: {silent}"
+    draw.text((SIZE - 16 - draw.textlength(count, font=font(26, True)), LIST_TOP + 3), count,
+              font=font(26, True), fill=COLORS["INVENTED"])
+    draw_list(draw, right_left, [(label(v)[0], v["label"], label(v)[1]) for v in shown])
     if finished:
         for x, side in ((0, "left"), (right_left, "right")):
-            text = story[side]["ending"]
-            width = draw.textlength(text, font=font(30, True))
-            top = TOP + VIEW[1] - 66
-            draw.rounded_rectangle([x + 14, top, x + 38 + width, top + 52], 8, fill=BACKGROUND)
-            draw.text((x + 26, top + 7), text, font=font(30, True), fill=TEXT)
+            text, good = ending(story[side]["run"])
+            # Achica la letra si el texto no cabe en su lado
+            size = 26
+            while draw.textlength(text, font=font(size, True)) > VIEW[0] - 44:
+                size -= 1
+            width = draw.textlength(text, font=font(size, True))
+            top = TOP + VIEW[1] - 62
+            draw.rounded_rectangle([x + 10, top, x + 34 + width, top + 50], 8, fill=BACKGROUND)
+            draw.text((x + 22, top + 9), text, font=font(size, True),
+                      fill=COLORS["DOCUMENTED"] if good else COLORS["CONFLICT"])
     for i, line in enumerate(NOTICE):
         width = draw.textlength(line, font=font(20))
         draw.text(((SIZE - width) / 2, 1022 + i * 26), line, font=font(20), fill=MUTED)

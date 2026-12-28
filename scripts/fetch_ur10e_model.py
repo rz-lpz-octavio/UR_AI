@@ -1,7 +1,7 @@
-"""Download the official UR20 model and convert it to a plain URDF.
+"""Download the official UR10e model and convert it to a plain URDF.
 
-The meshes are "Graphical Documentation" of Universal Robots A/S. They are not
-part of this repository and their terms are downloaded next to them.
+The meshes belong to Universal Robots A/S. They are not part of this repository
+and their license is downloaded next to them.
 """
 
 import io
@@ -14,8 +14,8 @@ import xacro
 
 REPO = Path(__file__).resolve().parent.parent
 MODEL_DIR = REPO / "models/ur_description"
-URDF = REPO / "models/ur20.urdf"
-ROBOT = "ur20"
+URDF = REPO / "models/ur10e.urdf"
+ROBOT = "ur10e"
 # Rama rolling, fijada por commit
 COMMIT = "d2d53bb3dd80ff343852c01464474fd2aee18453"
 URL = ("https://codeload.github.com/UniversalRobots/"
