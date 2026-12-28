@@ -8,10 +8,12 @@ import re
 import subprocess
 import sys
 import unicodedata
+from functools import cache
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 TERMS_FILE = REPO / "private" / "forbidden_terms.txt"
+EXCEPT = "except:"
 BLOCKED_PATHS = ("private/", "CLAUDE.md", ".claude/")
 
 
@@ -26,11 +28,20 @@ def normalize(text):
     return unicodedata.normalize("NFKC", text)
 
 
+def read_terms():
+    lines = (l.strip() for l in TERMS_FILE.read_text(encoding="utf-8").splitlines())
+    return [l for l in lines if l and not l.startswith("#")]
+
+
+@cache
+def load_exceptions():
+    return [re.compile(l[len(EXCEPT):]) for l in read_terms() if l.startswith(EXCEPT)]
+
+
 def load_patterns():
     patterns = []
-    for line in TERMS_FILE.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
+    for line in read_terms():
+        if line.startswith(EXCEPT):
             continue
         source = line[3:] if line.startswith("re:") else re.escape(normalize(line))
         patterns.append(re.compile(source, re.IGNORECASE))
@@ -42,8 +53,10 @@ def load_patterns():
 def scan(label, text, patterns):
     hits = []
     for number, line in enumerate(normalize(text).splitlines(), 1):
+        allowed = {m.span() for e in load_exceptions() for m in e.finditer(line)}
         for pattern in patterns:
-            match = pattern.search(line)
+            # Solo se perdona si la coincidencia es exactamente la excepcion
+            match = next((m for m in pattern.finditer(line) if m.span() not in allowed), None)
             if match:
                 hits.append(f"{label}:{number}: '{match.group(0)}'")
     return hits
