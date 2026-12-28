@@ -84,7 +84,7 @@ def rq_is_feeder_status_ok(inputNumber):
 end
 
 # MANUAL p. 60, 102, 103: approach, vacuum on, pick, retract; units and order
-# of the arguments. Only slave ID 9 is supported, so it is the default here.
+# of the arguments. The tool answers only to ID 9, so that is the default here.
 # OURS: offsets along the tool Z axis, travel to the approach point with the
 # URScript default speed, 0.5 s to hold the screw, and a 25 mm retract, which is
 # the longest screw supported (p. 15). The manual ties the retract to the screw.
