@@ -62,7 +62,7 @@ The program goes from start to end with no syntax error, no protective stop and
 no safety fault, from one start pose shared by all runs. That pose is written
 here before the first run:
 
-- Start pose: PENDING
+- Start pose: joints at [0, -90, 90, -90, -90, 0] degrees, base to wrist 3
 
 A failure is a result. The generated code is never fixed. Prompt B runs that
 contain MISSING are not executed.
