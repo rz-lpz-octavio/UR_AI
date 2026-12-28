@@ -1,0 +1,17 @@
+{
+  "patterns": [
+    ["joint|_q$|^q_", "home_joints"],
+    ["hole|drive|target|work|part|fasten", "hole"],
+    ["pick|screw|feeder", "pick"],
+    ["home|safe|start|park", "home"]
+  ],
+  "above": "above|approach|appr?(_|$)",
+  "above_offset_m": 0.05,
+  "values": {
+    "pick": "p[-0.6, -0.35, 0.3, 2.2214, 2.2214, 0]",
+    "hole": "p[-0.6, 0.05, 0.3, 2.2214, 2.2214, 0]",
+    "home": "p[-0.6, -0.15, 0.45, 2.2214, 2.2214, 0]",
+    "home_joints": "[0, -1.5708, 1.5708, -1.5708, -1.5708, 0]",
+    "other": "1"
+  }
+}

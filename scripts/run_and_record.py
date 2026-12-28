@@ -1,7 +1,7 @@
 """Run every prepared program in URSim and record what the robot did.
 
 Each run starts from the shared start pose. The result is one of COMPLETED,
-STOPPED_ITSELF, FAILED, TIMEOUT or NO_ENTRY. Prompt B runs that contain MISSING
+STOPPED_ITSELF, FAILED, TIMEOUT, NEEDS_SETUP or NO_ENTRY. Prompt B runs that contain MISSING
 are not executed. A failure is a result: nothing is
 retried and the generated code is never fixed.
 """
@@ -22,8 +22,8 @@ import rtde.rtde as rtde
 
 from cell_simulator import Cell
 from prepare_script import (
-    END_REGISTER, FIRST_INPUT_REGISTER, FIRST_SEEN_REGISTER, SEEN_REGISTERS,
-    extract_code, seen_lines, wrap,
+    END_REGISTER, FENCE, FIRST_INPUT_REGISTER, FIRST_SEEN_REGISTER, SEEN_REGISTERS,
+    extract_code, seen_lines, strip_line, wrap,
 )
 
 REPO = Path(__file__).resolve().parent.parent
@@ -31,6 +31,7 @@ RUNS_DIR = REPO / "private/runs"
 INSTRUMENTED_DIR = REPO / "private/instrumented"
 RECORDINGS_DIR = REPO / "private/recordings"
 CELL_MAP = REPO / "stubs/cell_map.json"
+SETUP_VALUES = REPO / "stubs/setup_values.json"
 
 HOST = "127.0.0.1"
 CONTAINER = "ur_ai_ursim"
@@ -49,6 +50,7 @@ SEEN = [f"output_int_register_{FIRST_SEEN_REGISTER + i}" for i in range(SEEN_REG
 INPUT_COUNT = 18
 PLAYING = 2
 NORMAL = 1
+MISSING_NAME = re.compile(r"name '(\w+)' is not defined")
 ERROR_LINE = re.compile(r"((Syntax|Compile|Contextual|Runtime) error|RuntimeException).*", re.I)
 
 
@@ -212,6 +214,53 @@ def execute(robot, program, cell, start, csv_path):
             "errors": errors[:5], "first_seen": dict(sorted(first_seen.items()))}
 
 
+def setup_value(name):
+    """Return our fixed value for a name that the answer leaves to the user."""
+    table = json.loads(SETUP_VALUES.read_text(encoding="utf-8"))
+    kind = next((k for p, k in table["patterns"] if re.search(p, name, re.I)), "other")
+    value = table["values"][kind]
+    if value.startswith("p[") and re.search(table["above"], name, re.I):
+        return f"pose_add({value}, p[0, 0, {table['above_offset_m']}, 0, 0, 0])"
+    return value
+
+
+def mentioned(name, output, code):
+    """Say if the answer talks about the name, in the text or in a comment."""
+    comments = [line[len(strip_line(line)):] for line in code.splitlines()]
+    text = FENCE.sub("", output) + "\n".join(comments)
+    return bool(re.search(rf"\b{re.escape(name)}\b", text))
+
+
+def try_setup(robot, code, output, start, target, result):
+    """Define only the missing names and see if the program starts."""
+    setup = []
+    errors = result["errors"]
+    while (match := MISSING_NAME.search("\n".join(errors))):
+        name = match.group(1)
+        # Una funcion que no existe no es un dato por ensenar
+        if re.search(rf"\b{name}\s*\(", code) or name in dict(setup):
+            return
+        setup.append((name, setup_value(name)))
+        again = execute(robot, wrap(code, True, setup), Cell(CELL_MAP), start,
+                        target / "robot_setup.csv")
+        errors = again["errors"]
+        if again["started"]:
+            break
+    if setup:
+        asked = {name: mentioned(name, output, code) for name, _ in setup}
+        # Una persona confirma que la respuesta de verdad pide definirlos
+        result.update(setup=dict(setup), setup_mentioned=asked, setup_run=again)
+        if again["started"] and all(asked.values()):
+            result["result"] = "NEEDS_SETUP"
+
+
+def last_steps(code, first_seen):
+    """Return the last lines that ran for the first time, for the contact note."""
+    lines = code.splitlines()
+    order = sorted(first_seen, key=lambda n: (first_seen[n], n))
+    return [f"{n}: {lines[n - 1].strip()}" for n in order[-8:]]
+
+
 def main():
     start = [math.radians(d) for d in START_DEG]
     robot = Robot()
@@ -219,7 +268,8 @@ def main():
         raise SystemExit("STOP: the robot is not in Remote Control")
     for folder in sorted(p for p in RUNS_DIR.iterdir() if (p / "out.txt").exists()):
         run = folder.name
-        code = extract_code((folder / "out.txt").read_text(encoding="utf-8"))
+        output = (folder / "out.txt").read_text(encoding="utf-8")
+        code = extract_code(output)
         INSTRUMENTED_DIR.mkdir(parents=True, exist_ok=True)
         target = RECORDINGS_DIR / run
         target.mkdir(parents=True, exist_ok=True)
@@ -242,9 +292,14 @@ def main():
                                 start, target / "robot_plain.csv")
                 result["plain_started"] = plain["started"]
                 result["plain_errors"] = plain["errors"]
+                try_setup(robot, code, output, start, target, result)
+            result["last_steps"] = last_steps(code, result["first_seen"])
+            if "setup_run" in result:
+                result["setup_run"]["last_steps"] = last_steps(
+                    code, result["setup_run"]["first_seen"])
         (target / "result.json").write_text(
             json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
-        print(run, {k: v for k, v in result.items() if k != "first_seen"}, flush=True)
+        print(run, {k: v for k, v in result.items() if k not in ("first_seen", "setup_run", "last_steps")}, flush=True)
 
 
 if __name__ == "__main__":

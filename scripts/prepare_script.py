@@ -153,12 +153,14 @@ def stub_lines(skip=()):
     return lines
 
 
-def wrap(code, instrument):
+def wrap(code, instrument, setup=()):
     calls = entry_calls(code)
     if calls is None:
         return None
     lines = [f"def {PROGRAM}():"]
     lines += [INDENT + line for line in stub_lines(defined_names(code))]
+    # Nombres que la respuesta deja al usuario, solo para la comprobacion aparte
+    lines += [f"{INDENT}global {name} = {value}" for name, value in setup]
     marked = set()
     if instrument:
         count = len(code.splitlines())
