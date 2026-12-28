@@ -4,9 +4,15 @@ The generated lines are only indented inside one program, because the controller
 closes a program at the first unindented "end". The instrumented version also
 renames the signal reads, so that they come from registers, and adds step marks
 that tell which generated lines have run. No number is changed.
+
+The rq_* functions of the manual do not exist in URSim, so the same stubs are
+added before the generated lines of every run.
 """
 
 import re
+from pathlib import Path
+
+STUBS = Path(__file__).resolve().parent.parent / "stubs/robotiq_stubs.script"
 
 PROGRAM = "ur_ai_run"
 INDENT = "  "
@@ -93,11 +99,10 @@ def entry_calls(code):
         return [f"{callable_names[0]}()"]
     if "main" in callable_names:
         return ["main()"]
-    pair = [
-        next((n for n in callable_names if re.search(pattern, n)), None)
-        for pattern in (r"pick|(?<!\d)0?5(?!\d)", r"fasten|(?<!\d)0?6(?!\d)")
-    ]
-    return [f"{name}()" for name in pair] if all(pair) else None
+    # La unica que nadie mas llama es la entrada
+    bodies = "\n".join(text for _, text, depth in statements(code) if depth > 0)
+    roots = [n for n in callable_names if not re.search(rf"\b{n}\s*\(", bodies)]
+    return [f"{roots[0]}()"] if len(roots) == 1 else None
 
 
 def mark_function(line_count):
@@ -128,11 +133,32 @@ def cell_name(name):
     return name.replace("get_", "cell_", 1)
 
 
+def defined_names(code):
+    return {m.group(2) for _, text, _ in statements(code) if (m := DEFINITION.match(text))}
+
+
+def stub_lines(skip=()):
+    """Return the stubs, without the functions the generated code defines itself."""
+    lines, skipping = [], False
+    for line in STUBS.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        match = DEFINITION.match(line)
+        if match:
+            skipping = match.group(2) in skip
+        if not skipping:
+            lines.append(line)
+        if line == "end":
+            skipping = False
+    return lines
+
+
 def wrap(code, instrument):
     calls = entry_calls(code)
     if calls is None:
         return None
     lines = [f"def {PROGRAM}():"]
+    lines += [INDENT + line for line in stub_lines(defined_names(code))]
     marked = set()
     if instrument:
         count = len(code.splitlines())

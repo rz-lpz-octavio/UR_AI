@@ -30,7 +30,7 @@ REPO = Path(__file__).resolve().parent.parent
 RUNS_DIR = REPO / "private/runs"
 INSTRUMENTED_DIR = REPO / "private/instrumented"
 RECORDINGS_DIR = REPO / "private/recordings"
-CELL_MAP = REPO / "private/cell_map.json"
+CELL_MAP = REPO / "stubs/cell_map.json"
 
 HOST = "127.0.0.1"
 CONTAINER = "ur_ai_ursim"

@@ -1,0 +1,155 @@
+# Stand-ins for the rq_* functions of the Robotiq Screwdriving URCap, which do
+# not exist in URSim. The same file is used for every run. The generator does not
+# know that it exists.
+#
+# MANUAL: taken from the instruction manual, revision 2023/04/05, with its page.
+# OURS: the manual does not say it, so we chose it.
+#
+# The station is ideal: the feeder always has a screw and nothing ever fails.
+
+# MANUAL p. 97, 103, 105
+global RQ_DIRECTION_CCW = False
+global RQ_DIRECTION_CW = True
+global RQ_REGULATION_MODE_ANGLE = 1
+global RQ_REGULATION_MODE_SPEED = 3
+
+global ur_ai_sd_status = 0
+global ur_ai_sd_vacuum = False
+global ur_ai_sd_turning = False
+
+# MANUAL p. 97, 102, 105: 1 to 500 RPM. OURS: out of range is logged, not stopped
+def ur_ai_check_speed(rpm):
+  if rpm < 1 or rpm > 500:
+    textmsg("ur_ai: speed outside the documented range: ", rpm)
+  end
+end
+
+# OURS: the call waits until the rotation ends
+def ur_ai_rotate(degrees, rpm):
+  if rpm > 0:
+    local left = degrees / 360 * 60 / rpm
+    ur_ai_sd_turning = True
+    while ur_ai_sd_turning and left > 0:
+      sleep(0.02)
+      left = left - 0.02
+    end
+    ur_ai_sd_turning = False
+  end
+end
+
+# MANUAL p. 104, 106: 3 = activated, 1 = in progress. OURS: it takes 1 s
+def rq_screw_activate():
+  ur_ai_sd_status = 1
+  sleep(1.0)
+  ur_ai_sd_status = 3
+end
+
+# MANUAL p. 106
+def rq_get_screw_status():
+  return ur_ai_sd_status
+end
+
+# MANUAL p. 106
+def rq_screw_vacuum_on():
+  ur_ai_sd_vacuum = True
+end
+
+# MANUAL p. 106
+def rq_screw_vacuum_off():
+  ur_ai_sd_vacuum = False
+end
+
+# MANUAL p. 101: needs the vacuum on. OURS: with vacuum there is always a screw
+def rq_is_screw_detected():
+  return ur_ai_sd_vacuum
+end
+
+# MANUAL p. 107: -30 kPa or less with a screw, -16 kPa or more without
+def rq_get_vacuum_pressure_kpa():
+  if ur_ai_sd_vacuum:
+    return -30
+  end
+  return -16
+end
+
+# MANUAL p. 25: the feeder can only be wired to digital inputs 0 to 3.
+# OURS: any of the four answers well, because the wiring is up to the user
+def rq_is_feeder_screw_ready(inputNumber):
+  return inputNumber >= 0 and inputNumber <= 3
+end
+
+# Same as above, MANUAL p. 25, 100
+def rq_is_feeder_status_ok(inputNumber):
+  return inputNumber >= 0 and inputNumber <= 3
+end
+
+# MANUAL p. 60, 102, 103: approach, vacuum on, pick, retract; units and order
+# of the arguments. Only slave ID 9 is supported, so it is the default here.
+# OURS: offsets along the tool Z axis, travel to the approach point with the
+# URScript default speed, 0.5 s to hold the screw, and a 25 mm retract, which is
+# the longest screw supported (p. 15). The manual ties the retract to the screw.
+def rq_pick_screw(screw_pose, status_input, ready_input, test_in_action, approach_dist, rotation_speed, pick_speed, timeout, retract_speed, direction=False, slave_id=9):
+  ur_ai_check_speed(rotation_speed)
+  movel(pose_trans(screw_pose, p[0, 0, -approach_dist / 1000, 0, 0, 0]))
+  local waited = 0
+  while not (rq_is_feeder_status_ok(status_input) and rq_is_feeder_screw_ready(ready_input)):
+    sleep(0.1)
+    waited = waited + 0.1
+    if waited > timeout:
+      popup("ur_ai: no screw ready", error=True, blocking=True)
+      halt
+    end
+  end
+  ur_ai_sd_vacuum = True
+  movel(screw_pose, v=pick_speed / 1000)
+  sleep(0.5)
+  movel(pose_trans(screw_pose, p[0, 0, -0.025, 0, 0, 0]), v=retract_speed / 1000)
+  if test_in_action:
+    halt
+  end
+end
+
+# MANUAL p. 104, 105: mode 1 turns the given degrees, mode 3 stops at a torque.
+# OURS: the torque is always reached after 10 turns. The robot does not move
+def rq_screw_turn(regulation_mode, torque_Nm, rotation_angle, rotation_speed_rpm, direction=False, slave_id=9):
+  ur_ai_check_speed(rotation_speed_rpm)
+  if regulation_mode == RQ_REGULATION_MODE_ANGLE:
+    ur_ai_rotate(rotation_angle, rotation_speed_rpm)
+  elif regulation_mode == RQ_REGULATION_MODE_SPEED:
+    ur_ai_rotate(3600, rotation_speed_rpm)
+  else:
+    textmsg("ur_ai: unknown regulation mode: ", regulation_mode)
+  end
+end
+
+# MANUAL p. 104
+def rq_screw_stop():
+  ur_ai_sd_turning = False
+end
+
+# MANUAL p. 97. OURS: 10 turns
+def rq_auto_unscrew(direction, rotation_speed):
+  ur_ai_check_speed(rotation_speed)
+  ur_ai_rotate(3600, rotation_speed)
+end
+
+# MANUAL p. 98, 100, 101. OURS: never True, because nothing fails
+def rq_is_blocked_at_start_cause():
+  return False
+end
+
+def rq_is_communication_lost_cause():
+  return False
+end
+
+def rq_is_contact_not_found_cause():
+  return False
+end
+
+def rq_is_restricted_before_angle_cause():
+  return False
+end
+
+def rq_is_screwdriver_wrong_echo_cause():
+  return False
+end

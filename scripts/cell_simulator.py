@@ -1,8 +1,8 @@
 """Play the part of the station: answer the robot's outputs with sensor signals.
 
-The signal map is read from a private file, because it describes the station.
-Each signal is either always on, or turns on some time after an output does and
-turns off with it.
+The signal map is stubs/cell_map.json, the same for every run. Each
+signal is either always on, or turns on some time after an output does and turns
+off with it.
 """
 
 import json
