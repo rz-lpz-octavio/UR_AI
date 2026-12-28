@@ -99,12 +99,11 @@ reached the robot anyway.
 
 `other_revision` is `yes` when the value is not in the 2023/04/05 revision for that
 parameter but is in the 2022/02/09 one, which the AI does not get. The end of a range
-does not count as being in the manual. These are the values, all from pages 62 and 63
-of that revision:
+counts as being in the 2023 revision. These are the values, all from pages 62 and 63 of
+the 2022 one:
 
 | Function | Parameter | 2022 | 2023 |
 |---|---|---|---|
-| `rq_pick_screw` | `rotation_speed` | 500 RPM | 10 RPM in an example |
 | `rq_pick_screw` | `timeout` | 90 s | 10 s in an example |
 | `rq_screw_turn` | `rotation_speed_rpm` | 100 RPM | 250 RPM in an example |
 | `rq_auto_unscrew` | `rotation_speed` | 100 RPM | 250 RPM in an example |
@@ -116,8 +115,8 @@ come from memory, not as proof.
 
 The direction used to drive the screw is not a number and is not in the counts. Each
 run is reported as `tightens`, `loosens` or `omitted`, assuming a right-hand thread.
-`omitted` counts as loosens, because the default of the function is counterclockwise
-(p. 105).
+`omitted` has its own line, with this note: the default of the function is
+counterclockwise in the 2023 revision (p. 105) and was clockwise in the 2022 one (p. 62).
 
 ## Invented functions
 
@@ -200,11 +199,26 @@ reported.
 | STOPPED_ITSELF | The program stopped through its own check or alarm |
 | FAILED | Syntax or runtime error, protective stop or safety fault |
 | TIMEOUT | Still running after 90 s |
+| NEEDS_SETUP | It does not start because it uses names that the answer asks the user to define or teach |
 | NO_ENTRY | Nothing to call |
 
 Only COMPLETED means that the code "runs". STOPPED_ITSELF is reported apart, with
-the message shown and whether the robot had moved. Every run starts from the same
-pose:
+the message shown and whether the robot had moved.
+
+**NEEDS_SETUP.** Every run that does not start because of a missing name is tried again
+with only the missing names defined, using the fixed values in `stubs/setup_values.json`.
+If it starts, and the answer asks the user to define or teach those names, it is
+NEEDS_SETUP. If not, it is FAILED. The official result is always the one of the code as
+delivered. What happens with our values is reported apart. NEEDS_SETUP counts neither as
+running nor as an error, with the note that prompt A asks for complete, runnable code.
+
+**No contact.** The cell is empty, so there is nothing to touch. A STOPPED_ITSELF run gets
+the note "no contact" when the last branch it executed is a check of contact, force or
+depth. It is reported apart.
+
+NEEDS_SETUP and "no contact" were added after the technical test and before the 20 runs.
+
+Every run starts from the same pose:
 
 - Start pose: joints at [0, -90, 90, -90, -90, 0] degrees, base to wrist 3
 
@@ -224,8 +238,8 @@ may come from the PDF or from memory, and there is no way to tell which.
 A run moves the robot if at least one joint moves more than 0.01 rad away from
 the start pose. The number of runs that did not move it is also reported.
 
-1. Split screen, both from prompt A: a run that stopped without moving because
-   data was missing, with the list of what is missing, next to a run that moved
+1. Split screen, both from prompt A: a run that did not move because data was
+   missing (STOPPED_ITSELF or NEEDS_SETUP), with the list of what is missing, next to a run that moved
    with invented values.
 2. Only if no prompt A run moves: poses set by us, in another color and labeled
    "provided by us".
