@@ -1,2 +1,12 @@
 # Oficial de Universal Robots, v2.7.12
 urrtde @ git+https://github.com/UniversalRobots/RTDE_Python_Client_Library.git@29f02eb0d5164b03a0a95dfd4f4f8645be12aa59
+
+# Video
+numpy==2.5.3
+xacro==2.2.0
+yourdfpy==0.0.60
+trimesh==5.2.6
+pyrender==0.1.45
+pillow==13.0.0
+imageio-ffmpeg==0.8.2
+# Despues de esto: pip install PyOpenGL==4.0.0 (pyrender pide 3.1.0, que falla)
