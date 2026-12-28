@@ -5,7 +5,9 @@ pose, a named constant, or the same unnamed value used for the same purpose.
 The STRUCTURAL column is only a suggestion. A person decides every category.
 
 If the run was recorded, reaches_robot says whether a line that uses the value was
-executed. "check" means that the marks cannot tell. A second table lists the calls
+executed. "check" means that the marks cannot tell. other_revision says whether the
+value matches the 2022 revision of the manual and not the 2023 one. Category, page and
+disclosed are left empty for the review. A second table lists the calls
 to functions that nobody documents.
 """
 
@@ -15,7 +17,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from prepare_script import defined_names, extract_code, stub_lines, strip_line
+from prepare_script import DEFINITION, defined_names, extract_code, stub_lines, strip_line
 
 REPO = Path(__file__).resolve().parent.parent
 RUNS_DIR = REPO / "private/runs"
@@ -28,11 +30,19 @@ NUMBER = re.compile(r"(?<![\w.])(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
 ASSIGNMENT = re.compile(r"^\s*(?:global\s+|local\s+)?(\w+)\s*=(?!=)")
 SIGNAL = re.compile(r"digital|analog|register|modbus|port_|tool_output|flag")
 FIELDS = ["run", "line", "column", "literal", "decision", "role",
-          "suggest_structural", "reaches_robot", "code"]
+          "suggest_structural", "category", "page", "disclosed", "reaches_robot",
+          "other_revision", "code"]
 FUNCTION_FIELDS = ["run", "line", "function", "in_other_revision", "code"]
 
 # Solo estan en la revision 2022/02/09 del manual
 OTHER_REVISION = {"rq_get_screw_detection", "rq_get_screw_fault"}
+# Valores que estan en la revision 2022 y no en la 2023, para ese parametro
+OTHER_VALUES = {
+    ("rq_pick_screw", "rotation_speed"): 500,
+    ("rq_pick_screw", "timeout"): 90,
+    ("rq_screw_turn", "rotation_speed_rpm"): 100,
+    ("rq_auto_unscrew", "rotation_speed"): 100,
+}
 
 CALL = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*\(")
 KEYWORDS = {"if", "elif", "while", "for", "and", "or", "not", "return", "in", "def", "thread"}
@@ -204,6 +214,47 @@ def controller_names():
     return {n for n in out.splitlines() if re.fullmatch(r"[a-z]\w*", n)}
 
 
+def signatures():
+    """Return the parameter names of every rq function, from the stubs."""
+    found = (DEFINITION.match(line) for line in stub_lines())
+    return {m.group(2): [a.split("=")[0].strip() for a in m.group(3).split(",")]
+            for m in found if m and m.group(2).startswith("rq_")}
+
+
+def other_revision_values(code):
+    """Return the (line, column) of every value that matches the other revision."""
+    known, lines, hits = signatures(), list(logical_lines(code)), set()
+
+    def follow(text, places, start, end, wanted, visited):
+        piece = text[start:end]
+        if NUMBER.fullmatch(piece.strip()):
+            if float(piece) == wanted:
+                hits.add(places[start + len(piece) - len(piece.lstrip())])
+        elif re.fullmatch(r"\s*[A-Za-z_]\w*\s*", piece) and piece.strip() not in visited:
+            name = piece.strip()
+            for other, spots in lines:
+                match = ASSIGNMENT.match(other)
+                if match and match.group(1) == name:
+                    follow(other, spots, match.end(), len(other.rstrip()), wanted,
+                           visited | {name})
+
+    for text, places in lines:
+        for call in CALL.finditer(text):
+            names = known.get(call.group(1))
+            if not names or re.match(r"\s*def\b", text):
+                continue
+            begin = call.end()
+            body = text[begin:close_of(text, begin - 1)]
+            for index, (start, end) in enumerate(split_args(body)):
+                keyword = re.match(r"\s*(\w+)\s*=(?!=)", body[start:end])
+                name = keyword.group(1) if keyword else (names + [""] * 20)[index]
+                start += keyword.end() if keyword else 0
+                wanted = OTHER_VALUES.get((call.group(1), name))
+                if wanted is not None:
+                    follow(text, places, begin + start, begin + end, wanted, frozenset())
+    return hits
+
+
 def undocumented_calls(run, code, known):
     known = known | defined_names(code) | defined_names("\n".join(stub_lines()))
     rows = []
@@ -219,6 +270,7 @@ def undocumented_calls(run, code, known):
 def extract(run, code, seen=None):
     source = code.splitlines()
     reach = Reach(code, seen) if seen is not None else None
+    other = other_revision_values(code)
     rows = []
     for text, places in logical_lines(code):
         reaches = reach.line(places[0][0], text) if reach else ""
@@ -230,6 +282,7 @@ def extract(run, code, seen=None):
                 "literal": match.group(0), "decision": decision, "role": role,
                 "suggest_structural": "yes" if structural else "",
                 "reaches_robot": reaches,
+                "other_revision": "yes" if (line, column) in other else "no",
                 "code": source[line - 1].strip()})
     return rows
 
