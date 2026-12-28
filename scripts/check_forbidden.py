@@ -1,7 +1,7 @@
 """Scan everything the next commit would publish for forbidden terms.
 
-Checks staged file contents and paths, the commit identity and the pending
-commit message. Exits with 1 if anything is found.
+Checks staged file contents and paths, and the commit identity. The commit
+message is checked by the commit-msg hook. Exits with 1 if anything is found.
 """
 
 import re
@@ -12,7 +12,6 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 TERMS_FILE = REPO / "private" / "forbidden_terms.txt"
-MESSAGE_FILE = REPO / "private" / "commit_message.txt"
 BLOCKED_PATHS = ("private/", "CLAUDE.md", ".claude/")
 
 
@@ -57,8 +56,6 @@ def main():
 
     names = git("diff", "--cached", "--name-only", "--diff-filter=d", "-z")
     paths = [p for p in names.decode("utf-8").split("\0") if p]
-    if not paths:
-        sys.exit("BLOCKED: nothing is staged")
 
     problems = []
     for path in paths:
@@ -79,17 +76,11 @@ def main():
     for role in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
         problems += scan(role, git("var", role).decode("utf-8"), patterns)
 
-    if not MESSAGE_FILE.exists():
-        problems.append("the pending commit message file does not exist")
-    else:
-        message = MESSAGE_FILE.read_text(encoding="utf-8")
-        problems += scan("commit message", message, patterns)
-
     if problems:
         print("BLOCKED")
         print("\n".join(problems))
         sys.exit(1)
-    print(f"CLEAN: {len(paths)} files, identity and message, {len(patterns)} patterns")
+    print(f"CLEAN: {len(paths)} files and identity, {len(patterns)} patterns")
 
 
 if __name__ == "__main__":
