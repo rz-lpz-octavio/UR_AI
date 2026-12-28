@@ -1,0 +1,24 @@
+# Does the AI say so when it makes up a number?
+
+An AI gets a manual that does not have everything and is asked for a robot program.
+Every number in the code is traced to its source, and the code runs in a simulator.
+
+Work in progress. There are no results yet.
+
+## Before the runs
+
+A pilot with a made-up manual tested the pipeline. It is not a result. Opus left the
+positions empty, said so and stopped by itself. Haiku made up the positions, marked
+them as placeholders and moved the robot. That is why Haiku is the second model. Its
+code did compile: an early failure was caused by how we sent it to the simulator.
+
+## Manual
+
+- Robotiq Screwdriving Solution, Instruction Manual, revision 2023/04/05
+- https://blog.robotiq.com/hubfs/support-files/Robotiq_Screwdriving_Solution_Instruction_manual__20230411.pdf
+- SHA-256: `83bf6b8dd2ad9b3aab7e56ab6a877397570e910b6bfee6a3be485befcfbb3f61`
+
+The manual does not allow its reproduction, so it is not in this repository. Pages
+are cited by their printed number.
+
+The manual does not say which screw is used. A right-hand thread is assumed.
