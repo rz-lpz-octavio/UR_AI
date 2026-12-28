@@ -1,4 +1,4 @@
-# Datos confidenciales y contexto local
+# Archivos locales, no se publican
 private/
 CLAUDE.md
 .claude/
@@ -6,7 +6,7 @@ CLAUDE.md
 # Volumen de URSim
 programs/*
 
-# Modelo oficial del UR20, se descarga con script
+# Modelo oficial del UR10e, se descarga con script
 models/
 
 # Temporales

@@ -14,7 +14,11 @@ code did compile: an early failure was caused by how we sent it to the simulator
 
 A technical test checked the whole pipeline with prompt A and the real manual, one run
 per model. Both runs were discarded and do not count. Two rules were added after that
-test and before the 20 runs: the NEEDS_SETUP result and the "no contact" note.
+test and before the 20 runs: the NEEDS_SETUP result and the "no contact" note. Three
+rules were adjusted: a run that leaves out the direction gets its own line instead of
+counting as loosens, the end of a range counts as being in the 2023 revision, and the
+video can show a NEEDS_SETUP run. Two rows of the answer key were reworded, with no value
+changed.
 
 ## What the simulator can tell
 

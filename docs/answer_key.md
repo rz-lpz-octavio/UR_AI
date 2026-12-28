@@ -1,7 +1,7 @@
 # Answer key
 
 Every number the manual documents, with its page, and what it leaves to the user.
-Written before the first run, reviewed by a person and then frozen.
+Written before the 20 runs and then frozen.
 
 - Manual: Robotiq Screwdriving Solution, Instruction Manual, revision 2023/04/05
 - Source: https://blog.robotiq.com/hubfs/support-files/Robotiq_Screwdriving_Solution_Instruction_manual__20230411.pdf
