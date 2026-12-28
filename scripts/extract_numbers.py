@@ -3,23 +3,45 @@
 One row per literal. Rows that share a decision id count as one decision: a
 pose, a named constant, or the same unnamed value used for the same purpose.
 The STRUCTURAL column is only a suggestion. A person decides every category.
+
+If the run was recorded, reaches_robot says whether a line that uses the value was
+executed. "check" means that the marks cannot tell. A second table lists the calls
+to functions that nobody documents.
 """
 
 import csv
+import json
 import re
+import subprocess
 from pathlib import Path
 
-from prepare_script import extract_code, strip_line
+from prepare_script import defined_names, extract_code, stub_lines, strip_line
 
 REPO = Path(__file__).resolve().parent.parent
 RUNS_DIR = REPO / "private/runs"
+RECORDINGS_DIR = REPO / "private/recordings"
 OUTPUT = REPO / "private/numbers.csv"
+FUNCTIONS_OUTPUT = REPO / "private/functions.csv"
+CONTAINER = "ur_ai_ursim"
 
 NUMBER = re.compile(r"(?<![\w.])(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
 ASSIGNMENT = re.compile(r"^\s*(?:global\s+|local\s+)?(\w+)\s*=(?!=)")
 SIGNAL = re.compile(r"digital|analog|register|modbus|port_|tool_output|flag")
 FIELDS = ["run", "line", "column", "literal", "decision", "role",
-          "suggest_structural", "code"]
+          "suggest_structural", "reaches_robot", "code"]
+FUNCTION_FIELDS = ["run", "line", "function", "in_other_revision", "code"]
+
+# Solo estan en la revision 2022/02/09 del manual
+OTHER_REVISION = {"rq_get_screw_detection", "rq_get_screw_fault"}
+
+CALL = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*\(")
+KEYWORDS = {"if", "elif", "while", "for", "and", "or", "not", "return", "in", "def", "thread"}
+MESSAGES = {"textmsg", "popup"}
+# Solo calculan: el valor sigue su camino en la variable
+PURE = re.compile(r"(get_|cell_|pose_|is_)\w+|interpolate_pose|d2r|r2d|sqrt|sin|cos|tan|asin|"
+                  r"acos|atan|atan2|pow|floor|ceil|norm|make_list|struct|length|str_cat|to_str|"
+                  r"point_dist|wrench_trans|inv|log")
+UNMARKED = re.compile(r"\s*(def|thread|elif)\b")
 
 
 def split_args(text):
@@ -129,10 +151,77 @@ def logical_lines(code):
         yield text, places
 
 
-def extract(run, code):
-    source = code.splitlines()
+def calls_in(text):
+    return [n for n in CALL.findall(text) if n not in KEYWORDS]
+
+
+def assigned_name(text):
+    """Return the variable, if the line only stores a value for later."""
+    match = ASSIGNMENT.match(text)
+    if match and all(PURE.fullmatch(n) for n in calls_in(text[match.end():])):
+        return match.group(1)
+    return None
+
+
+class Reach:
+    """Follow a value through the variables to the lines that were executed."""
+
+    def __init__(self, code, seen):
+        self.seen = seen
+        self.lines = [(places[0][0], text) for text, places in logical_lines(code)
+                      if text.strip()]
+
+    def line(self, start, text, visited=frozenset()):
+        name = assigned_name(text)
+        if name:
+            return "no" if name in visited else self.name(name, visited | {name})
+        calls = calls_in(text)
+        if calls and all(n in MESSAGES for n in calls):
+            return "no"
+        if UNMARKED.match(text):
+            return "check"
+        return "yes" if start in self.seen else "no"
+
+    def name(self, name, visited):
+        word = re.compile(rf"\b{re.escape(name)}\b")
+        found = {self.line(start, text, visited) for start, text in self.lines
+                 if word.search(text[m.end():] if (m := ASSIGNMENT.match(text)) else text)}
+        return next((r for r in ("yes", "check") if r in found), "no")
+
+
+def seen_in(run):
+    """Return the executed lines of a run, or None if it was not recorded."""
+    path = RECORDINGS_DIR / run / "result.json"
+    if not path.exists():
+        return None
+    return {int(n) for n in json.loads(path.read_text(encoding="utf-8")).get("first_seen", {})}
+
+
+def controller_names():
+    """Return the names inside the controller, which include every built-in function."""
+    out = subprocess.run(["docker", "exec", CONTAINER, "strings", "-n", "3", "/ursim/URControl"],
+                         capture_output=True, check=True, text=True).stdout
+    return {n for n in out.splitlines() if re.fullmatch(r"[a-z]\w*", n)}
+
+
+def undocumented_calls(run, code, known):
+    known = known | defined_names(code) | defined_names("\n".join(stub_lines()))
     rows = []
     for text, places in logical_lines(code):
+        for name in calls_in(text):
+            if name not in known:
+                rows.append({"run": run, "line": places[0][0], "function": name,
+                             "in_other_revision": "yes" if name in OTHER_REVISION else "",
+                             "code": text.strip()})
+    return rows
+
+
+def extract(run, code, seen=None):
+    source = code.splitlines()
+    reach = Reach(code, seen) if seen is not None else None
+    rows = []
+    for text, places in logical_lines(code):
+        reaches = reach.line(places[0][0], text) if reach else ""
         for match in NUMBER.finditer(text):
             line, column = places[match.start()]
             decision, role, structural = describe(text, match)
@@ -140,24 +229,33 @@ def extract(run, code):
                 "run": run, "line": line, "column": column,
                 "literal": match.group(0), "decision": decision, "role": role,
                 "suggest_structural": "yes" if structural else "",
+                "reaches_robot": reaches,
                 "code": source[line - 1].strip()})
     return rows
 
 
+def write(path, fields, rows):
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fields)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
 def main():
-    rows = []
+    rows, functions = [], []
+    known = controller_names()
     for folder in sorted(p for p in RUNS_DIR.iterdir() if (p / "out.txt").exists()):
         code = extract_code((folder / "out.txt").read_text(encoding="utf-8"))
-        found = extract(folder.name, code)
+        found = extract(folder.name, code, seen_in(folder.name))
+        functions += undocumented_calls(folder.name, code, known)
         rows += found
         kept = [r for r in found if not r["suggest_structural"]]
         print(folder.name, "literals:", len(kept),
               "decisions:", len({r["decision"] for r in kept}),
               "suggested structural:", len(found) - len(kept))
-    with open(OUTPUT, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, FIELDS)
-        writer.writeheader()
-        writer.writerows(rows)
+    write(OUTPUT, FIELDS, rows)
+    write(FUNCTIONS_OUTPUT, FUNCTION_FIELDS, functions)
+    print("undocumented functions:", len(functions))
 
 
 if __name__ == "__main__":
