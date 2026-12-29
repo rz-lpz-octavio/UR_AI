@@ -6,7 +6,7 @@ I gave Claude Opus 5.6 and Haiku 5.5 the manual for Robotiq's screwdriving kit a
 
 ## Results
 
-With the plain prompt, every program said I had to teach the positions. None said it had picked the speeds for the moves between them, and the manual doesn't give any.
+With the plain prompt, every program said the positions had to be taught. None said it had picked the speeds for the moves between them, and the manual doesn't give any.
 
 | Numbers it made up without saying so (median per run) | Opus | Haiku |
 |---|---|---|
@@ -21,7 +21,7 @@ I didn't check if the numbers were any good. Some of them could be fine.
 
 ## How I counted
 
-The rules are in `docs/` and were published before the runs. Claude Code, also on Opus 5.6, classified the numbers and I reviewed 303 of the 645 one by one. The full counts are in `results/`, and `results/notes.md` has what I decided after seeing the outputs.
+The rules are in [`docs/`](docs/) and were published before the runs. Claude Code, also on Opus 5.6, classified the numbers and I reviewed 303 of the 645 one by one. The full counts are in [`results/`](results/), and [`results/notes.md`](results/notes.md) has what I decided after seeing the outputs.
 
 ## The manual
 
